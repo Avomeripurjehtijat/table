@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Webhotel artefacts
+error_log
+
+# Compiled binary — replaced by scripts/merge.py + GitHub Actions
+node/
+
+# Stale intermediate data files superseded by tabledata/
+table2026.csv
+table2026.json

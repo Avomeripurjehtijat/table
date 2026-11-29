@@ -24,9 +24,11 @@ import requests
 # --- Configuration -----------------------------------------------------------
 
 VPP_YEAR = 2026
+# One request per certificate family: ORC (INTL/CLUB), DH (DHIN/DHCL), NS (NSIN/NSCL).
+FAMILIES = ["ORC", "DH", "NS"]
 ORC_API_URL = (
     "https://sas.orc.org/api/{key}/DownRMS"
-    "?CountryId=FIN&Family=ORC&VPPYear={year}&ext=json"
+    "?CountryId=FIN&Family={family}&VPPYear={year}&ext=json"
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -97,25 +99,30 @@ def fmt_dot(value):
 
 
 def fetch_orc_data():
-    """Return the list of boat dicts from the ORC API or the local fallback file."""
+    """Return boat dicts for all families from the ORC API, or the local fallback."""
     api_key = os.environ.get("ORC_API_KEY", "").strip()
 
-    if api_key:
-        url = ORC_API_URL.format(key=api_key, year=VPP_YEAR)
-        print(f"Fetching ORC data from API (year={VPP_YEAR})…")
-        response = requests.get(url, timeout=60)
-        response.raise_for_status()
-        data = response.json()
-    else:
+    if not api_key:
         print(
-            f"ORC_API_KEY not set — loading fallback from {EXAMPLE_JSON}",
+            f"ORC_API_KEY not set — loading fallback from {EXAMPLE_JSON} (ORC family only)",
             file=sys.stderr,
         )
         with open(EXAMPLE_JSON, encoding="utf-8-sig") as f:
             data = json.load(f)
+        boats = data if isinstance(data, list) else data.get("rms", [])
+        print(f"  {len(boats)} certificate(s) loaded.")
+        return boats
 
-    boats = data if isinstance(data, list) else data.get("rms", [])
-    print(f"  {len(boats)} ORC certificate(s) loaded.")
+    boats = []
+    for family in FAMILIES:
+        url = ORC_API_URL.format(key=api_key, family=family, year=VPP_YEAR)
+        print(f"Fetching family {family} (year={VPP_YEAR})…")
+        response = requests.get(url, timeout=60)
+        response.raise_for_status()
+        data = response.json()
+        family_boats = data if isinstance(data, list) else data.get("rms", [])
+        print(f"  {len(family_boats)} {family} certificate(s) loaded.")
+        boats.extend(family_boats)
     return boats
 
 
